@@ -1,11 +1,13 @@
-# VATNZ Extension Plugin
+# VATNZ vatSys Plugin
 
-A lightweight vatSys plugin for New Zealand controllers that automatically generates clean, comma-separated sector extension lines based on active VSCS frequencies.  
-Works with any VSCS naming convention — no renaming required.
+A single vatSys plugin DLL for New Zealand controllers. It keeps the existing automatic sector-extension behaviour and now also includes the SkyLine control addon features for assigned headings, assigned speed/Mach selection, and ASD view controls.
 
 ---
 
 ## Features
+
+- **One plugin DLL**
+  `VATNZPlugin.dll` contains the sector-extension plugin plus the SkyLine assignment and view-control plugin code.
 
 - **Frequency-only matching**  
   Uses the frequency itself, not the VSCS label, so any naming convention works.
@@ -18,7 +20,15 @@ Works with any VSCS naming convention — no renaming required.
   Example:
   ```text
   Extending OCR 123.9, BAY 119.5, NAK 123.7
----
+  ```
+
+- **SkyLine assigned heading and speed controls**
+  Adds the assigned heading/speed tag plugin code, including the expanded SPD/Mach selector and one-time SPD/Mach override behaviour.
+
+- **SkyLine ASD view controls**
+  Adds Classic, SkyLine, and Off view-control modes. Classic uses right-drag and wheel; SkyLine uses Ctrl + left-drag and Ctrl + wheel; Off passes input through to base vatSys.
+
+This repository is plugin-only. It does not ship or replace profile XML files; any label XML changes remain part of the active vatSys profile.
 
 ## Auto-clears when disconnected
 
