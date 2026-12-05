@@ -73,8 +73,35 @@
       <HintPath>$(VatSysPath)</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>lib\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
+    <!-- Harmony 2.3.3 (MIT) is embedded and resolved at runtime by EmbeddedAssemblies, so the plugin stays one DLL. -->
+    <EmbeddedResource Include="lib\0Harmony.dll">
+      <LogicalName>BetterGroundWindow.0Harmony.dll</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Ground\BetterGroundWindow\BetterGroundWindowPlugin.cs" />
+    <Compile Include="Ground\BetterGroundWindow\DropDownCloser.cs" />
+    <Compile Include="Ground\BetterGroundWindow\EasyMode.cs" />
+    <Compile Include="Ground\BetterGroundWindow\EasyModePatch.cs" />
+    <Compile Include="Ground\BetterGroundWindow\EmbeddedAssemblies.cs" />
+    <Compile Include="Ground\BetterGroundWindow\GroundWindowBar.cs" />
+    <Compile Include="Ground\BetterGroundWindow\IcaoHistory.cs" />
+    <Compile Include="Ground\BetterGroundWindow\MainAsdGroundMaps.cs" />
+    <Compile Include="Ground\BetterGroundWindow\MainMapsMenu.cs" />
+    <Compile Include="Ground\BetterGroundWindow\PluginSettings.cs" />
+    <Compile Include="Ground\BetterGroundWindow\SettingsWindow.cs" />
+    <Compile Include="Ground\BetterGroundWindow\TopDownPatch.cs" />
+    <Compile Include="Ground\BetterGroundWindow\VatSysMain.cs" />
+    <Compile Include="Ground\BetterGroundWindow\VatSysToolTip.cs" />
+    <Compile Include="Ground\BetterGroundWindow\ZoomPatch.cs" />
+    <Compile Include="Ground\BetterGroundWindow\ZoomUnlock.cs" />
+    <Compile Include="Ground\GroundTaxiLabels.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="SkyLine\Assignments\AssignmentAsdHook.cs" />
     <Compile Include="SkyLine\Assignments\AssignmentController.cs" />

@@ -37,6 +37,7 @@ namespace VatSys.ViewControlPlugin
         private readonly MethodInfo setDisplayCenterMethod;
         private readonly MethodInfo setZoomMethod;
         private readonly MethodInfo getRangeMethod;
+        private readonly FieldInfo rangeField;
         private readonly PropertyInfo screenCentreProperty;
         private readonly IntPtr assignedHandle;
 
@@ -61,6 +62,7 @@ namespace VatSys.ViewControlPlugin
             setDisplayCenterMethod = GetMethod("SetDisplayCenter", BindingFlags.Instance | BindingFlags.Public);
             setZoomMethod = GetMethod("SetZoom", BindingFlags.Instance | BindingFlags.Public);
             getRangeMethod = GetMethod("GetRange", BindingFlags.Instance | BindingFlags.Public);
+            rangeField = asdType.GetField("range", BindingFlags.Instance | BindingFlags.NonPublic);
 
             Type renderParamsType = getRenderParamsMethod.ReturnType;
             screenCentreProperty = renderParamsType.GetProperty("ScreenCentre", BindingFlags.Instance | BindingFlags.Public);
@@ -312,6 +314,13 @@ namespace VatSys.ViewControlPlugin
 
         private double GetCurrentRange()
         {
+            // GetRange() rounds to whole NM, so below ~4 NM a zoom step rounds back to where it started; read the exact range instead.
+            object exact = rangeField?.GetValue(control);
+            if (exact is double range && range > 0)
+            {
+                return range;
+            }
+
             object value = getRangeMethod.Invoke(control, null);
             return Convert.ToDouble(value);
         }

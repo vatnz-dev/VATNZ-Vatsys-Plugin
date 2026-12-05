@@ -964,7 +964,7 @@ namespace VatSys.SkyLineAssignmentsPlugin
                     PluginLog.Write("Published EuroScope scratchpad " + key + " " + token + " restore=" + original + " sent=" + published);
                 }
 
-                ScheduleScratchpadRestore(fdr, key, original, marshalControl);
+                ScheduleScratchpadRestore(fdr, key, token, original, marshalControl);
             }
             catch (Exception ex)
             {
@@ -973,7 +973,7 @@ namespace VatSys.SkyLineAssignmentsPlugin
             }
         }
 
-        private void ScheduleScratchpadRestore(FDP2.FDR fdr, string key, string original, Control marshalControl)
+        private void ScheduleScratchpadRestore(FDP2.FDR fdr, string key, string token, string original, Control marshalControl)
         {
             lock (scratchpadSyncLock)
             {
@@ -984,17 +984,20 @@ namespace VatSys.SkyLineAssignmentsPlugin
                 }
 
                 scratchpadRestoreAttempts[key] = 0;
-                scratchpadRestoreTimers[key] = new System.Threading.Timer(_ => QueueRestoreScratchpad(fdr, key, original, marshalControl), null, ScratchpadRestoreDelayMs, ScratchpadRestoreDelayMs);
+                // Callbacks carry their own timer so ones queued by a superseded timer can be recognised and dropped.
+                System.Threading.Timer timer = null;
+                timer = new System.Threading.Timer(_ => QueueRestoreScratchpad(fdr, key, token, original, timer, marshalControl), null, ScratchpadRestoreDelayMs, ScratchpadRestoreDelayMs);
+                scratchpadRestoreTimers[key] = timer;
             }
         }
 
-        private void QueueRestoreScratchpad(FDP2.FDR fdr, string key, string original, Control marshalControl)
+        private void QueueRestoreScratchpad(FDP2.FDR fdr, string key, string token, string original, System.Threading.Timer owner, Control marshalControl)
         {
             try
             {
                 if (marshalControl != null && !marshalControl.IsDisposed && marshalControl.IsHandleCreated)
                 {
-                    marshalControl.BeginInvoke((MethodInvoker)(() => RestoreScratchpad(fdr, key, original)));
+                    marshalControl.BeginInvoke((MethodInvoker)(() => RestoreScratchpad(fdr, key, token, original, owner)));
                     return;
                 }
             }
@@ -1003,39 +1006,48 @@ namespace VatSys.SkyLineAssignmentsPlugin
                 Trace.TraceWarning("VatSys.SkyLineAssignmentsPlugin EuroScope scratchpad marshal failed: " + ex);
             }
 
-            RestoreScratchpad(fdr, key, original);
+            RestoreScratchpad(fdr, key, token, original, owner);
         }
 
-        private void RestoreScratchpad(FDP2.FDR fdr, string key, string original)
+        private void RestoreScratchpad(FDP2.FDR fdr, string key, string token, string original, System.Threading.Timer owner)
         {
             try
             {
                 bool finished = false;
-                bool currentLooksAssignment = false;
                 lock (scratchpadSyncLock)
                 {
                     System.Threading.Timer timer;
-                    if (!scratchpadRestoreTimers.TryGetValue(key, out timer))
+                    if (owner == null || !scratchpadRestoreTimers.TryGetValue(key, out timer) || !ReferenceEquals(timer, owner))
                     {
-                        finished = true;
+                        // Stale callback from a timer that was replaced or already finished.
+                        return;
                     }
-                    else
-                    {
-                        int attempts;
-                        scratchpadRestoreAttempts.TryGetValue(key, out attempts);
-                        attempts++;
-                        scratchpadRestoreAttempts[key] = attempts;
 
-                        AssignmentValue ignored = default(AssignmentValue);
-                        string current = (fdr.LabelOpData ?? string.Empty).Trim().ToUpperInvariant();
-                        currentLooksAssignment = TryApplyEuroScopeScratchpadToken(current, ref ignored);
-                        if (!currentLooksAssignment || attempts >= ScratchpadRestoreMaxAttempts)
+                    string current = (fdr.LabelOpData ?? string.Empty).Trim();
+                    if (!String.Equals(current, token.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        // The field no longer holds our token (restored already, or the controller typed new text): leave it alone.
+                        scratchpadRestoreTimers.Remove(key);
+                        scratchpadRestoreAttempts.Remove(key);
+                        timer.Dispose();
+                        if (String.Equals(current, (original ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
                         {
-                            scratchpadRestoreTimers.Remove(key);
-                            scratchpadRestoreAttempts.Remove(key);
-                            timer.Dispose();
-                            finished = true;
+                            lastTextScratchpads[key] = original ?? string.Empty;
                         }
+
+                        return;
+                    }
+
+                    int attempts;
+                    scratchpadRestoreAttempts.TryGetValue(key, out attempts);
+                    attempts++;
+                    scratchpadRestoreAttempts[key] = attempts;
+                    if (attempts >= ScratchpadRestoreMaxAttempts)
+                    {
+                        scratchpadRestoreTimers.Remove(key);
+                        scratchpadRestoreAttempts.Remove(key);
+                        timer.Dispose();
+                        finished = true;
                     }
                 }
 
@@ -1044,7 +1056,7 @@ namespace VatSys.SkyLineAssignmentsPlugin
                 bool restored = TrySendScratchpad(fdr, out restoreError);
                 if (PluginLog.DebugEnabled)
                 {
-                    PluginLog.Write("Restored EuroScope scratchpad " + key + " " + (original ?? string.Empty) + " sent=" + restored + " assignmentBeforeRestore=" + currentLooksAssignment);
+                    PluginLog.Write("Restored EuroScope scratchpad " + key + " " + (original ?? string.Empty) + " sent=" + restored + " attemptsDone=" + finished);
                 }
 
                 if (!restored)

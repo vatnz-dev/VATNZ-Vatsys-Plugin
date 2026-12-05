@@ -24,6 +24,11 @@ namespace VATNZPlugin
         private readonly VatSys.ViewControlPlugin.ViewControlPlugin skylineViewControls =
             new VatSys.ViewControlPlugin.ViewControlPlugin();
 
+        private readonly GroundTaxiLabels groundTaxiLabels = new GroundTaxiLabels();
+
+        private readonly BetterGroundWindow.BetterGroundWindowPlugin betterGroundWindow =
+            new BetterGroundWindow.BetterGroundWindowPlugin();
+
         private readonly string debugPath;
         private readonly Dictionary<string, string> callsignToName =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
