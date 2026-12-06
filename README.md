@@ -36,7 +36,7 @@ The plugin fills in the extension line from the frequencies you're transmitting 
 
 ![Tag with an assigned heading of 150](docs/images/assigned-heading.png)
 
-- **Assigned heading.** `AHDG` means no heading is assigned. Left-drag the `AHDG`/`Hxxx` item to assign one. It snaps to 5° and draws a curved leader line while you drag. Right-click to clear it.
+- **Assigned heading.** `AHDG` means no heading is assigned. Left-drag the `AHDG`/`Hxxx` item to assign one. It snaps to 5°, and while you drag it draws the turn the aircraft will fly, to scale: a short lead for pilot reaction, a turn sized from its ground speed (standard rate, or a 25° bank if that's wider), then the new heading. Right-click to clear it.
 - **Assigned speed.** `ASP` means no speed is assigned. Click it to open the compact speed picker beside the tag. The picker chooses IAS or Mach automatically, and the **SPD**/**MACH** buttons let you override that once. Choose `---` or right-click to clear the speed.
 - **Ground speed.** Shown as three digits.
 - **Assigned squawk.** The squawk assigned in the flight plan.

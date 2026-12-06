@@ -25,6 +25,10 @@ namespace VatSys.SkyLineAssignmentsPlugin
         private const double MaxTurnLeadPixels = 34.0;
         private const double MinRolloutPixels = 6.0;
         private const int CurveSampleCount = 28;
+        private const double MinPredictionGroundSpeedKnots = 30.0;
+        private const double PilotReactionSeconds = 5.0;
+        private const double MaxBankDegrees = 25.0;
+        private const int TurnArcSampleCount = 32;
 
         private readonly Control control;
         private readonly Action<IntPtr> removeHook;
@@ -335,7 +339,8 @@ namespace VatSys.SkyLineAssignmentsPlugin
             RDP.RadarTrack radar = ResolveRadarTrack(assignments.ActiveTrack);
             Coordinate aircraftLocation = radar != null && radar.LatLong != null ? radar.LatLong : assignments.ActiveTrack.GetLocation();
             Coordinate targetLocation = ConvertScreenToCoordinate(clientEnd, renderParams);
-            int heading = SnapHeading((int)Math.Round(HeadingCalculator.CalculateDisplayHeading(aircraftLocation, targetLocation, control), MidpointRounding.AwayFromZero));
+            double rawHeading = HeadingCalculator.CalculateDisplayHeading(aircraftLocation, targetLocation, control);
+            int heading = SnapHeading((int)Math.Round(rawHeading, MidpointRounding.AwayFromZero));
             Point trackPoint;
             if (!TryGetLeaderStartPoint(assignments.ActiveTrack, aircraftLocation, renderParams, out trackPoint))
             {
@@ -350,7 +355,11 @@ namespace VatSys.SkyLineAssignmentsPlugin
             }
 
             PointF leaderVector = NormalizeVector(new PointF(clientEnd.X - trackPoint.X, clientEnd.Y - trackPoint.Y));
-            leaderOverlay.UpdatePath(control, BuildTurnPredictionPath(trackPoint, clientEnd, currentVector, leaderVector), heading.ToString("D3"));
+            // The cursor direction turned by the 5° snap is the assigned heading on screen (no magnetic variation involved).
+            PointF assignedVector = RotateScreenVector(leaderVector, NormalizeSignedHeadingDelta(heading - rawHeading));
+            Point[] path = TryBuildPredictedTurnPath(radar, aircraftLocation, renderParams, trackPoint, clientEnd, currentVector, assignedVector)
+                ?? BuildTurnPredictionPath(trackPoint, clientEnd, currentVector, leaderVector);
+            leaderOverlay.UpdatePath(control, path, heading.ToString("D3"));
         }
 
         private bool TryGetLeaderStartPoint(Track track, Coordinate aircraftLocation, object renderParams, out Point trackPoint)
@@ -510,6 +519,82 @@ namespace VatSys.SkyLineAssignmentsPlugin
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The turn the aircraft will fly, drawn to scale: a straight lead for pilot reaction, an arc at the
+        /// aircraft's turn radius (from radar ground speed), then the assigned heading out to the cursor.
+        /// Null when there is no usable ground speed or screen scale.
+        /// </summary>
+        private Point[] TryBuildPredictedTurnPath(RDP.RadarTrack radar, Coordinate aircraftLocation, object renderParams, Point start, Point end, PointF currentVector, PointF assignedVector)
+        {
+            double groundSpeed = radar == null ? 0.0 : radar.GroundSpeed;
+            double pixelsPerNm;
+            if (groundSpeed < MinPredictionGroundSpeedKnots || !TryGetPixelsPerNm(aircraftLocation, renderParams, out pixelsPerNm))
+            {
+                return null;
+            }
+
+            currentVector = NormalizeVector(currentVector);
+            assignedVector = NormalizeVector(assignedVector);
+            double turnDegrees = ScreenAngleDegrees(currentVector, assignedVector);
+            PointF position = new PointF(start.X, start.Y);
+            var points = new List<Point> { start };
+
+            if (Math.Abs(turnDegrees) >= MinTurnAngleDegrees)
+            {
+                position = Add(position, Scale(currentVector, groundSpeed * PilotReactionSeconds / 3600.0 * pixelsPerNm));
+                points.Add(ToClientPoint(position));
+
+                PointF center = Add(position, Scale(GetTurnNormal(currentVector, turnDegrees > 0.0), TurnRadiusNm(groundSpeed) * pixelsPerNm));
+                PointF spoke = Subtract(position, center);
+                for (int i = 1; i <= TurnArcSampleCount; i++)
+                {
+                    position = Add(center, RotateScreenVector(spoke, turnDegrees * i / TurnArcSampleCount));
+                    points.Add(ToClientPoint(position));
+                }
+            }
+
+            double outbound = Dot(Subtract(new PointF(end.X, end.Y), position), assignedVector);
+            points.Add(ToClientPoint(Add(position, Scale(assignedVector, Math.Max(outbound, MinRolloutPixels)))));
+            return points.ToArray();
+        }
+
+        /// <summary>Turn radius in NM: the wider of a rate-one turn (3°/s) and a turn at <see cref="MaxBankDegrees"/>.</summary>
+        internal static double TurnRadiusNm(double groundSpeedKnots)
+        {
+            double rateOne = groundSpeedKnots / (60.0 * Math.PI);
+            double metresPerSecond = groundSpeedKnots * 1852.0 / 3600.0;
+            double bankLimited = metresPerSecond * metresPerSecond / (9.80665 * Math.Tan(MaxBankDegrees * Math.PI / 180.0)) / 1852.0;
+            return Math.Max(rateOne, bankLimited);
+        }
+
+        private bool TryGetPixelsPerNm(Coordinate aircraftLocation, object renderParams, out double pixelsPerNm)
+        {
+            pixelsPerNm = 0.0;
+            try
+            {
+                Coordinate tenNmEast = Conversions.CalculateLLFromBearingRange(aircraftLocation, 10.0, 90.0);
+                PointF origin;
+                PointF east;
+                if (!TryConvertCoordinateToPoint(aircraftLocation, renderParams, out origin) ||
+                    !TryConvertCoordinateToPoint(tenNmEast, renderParams, out east))
+                {
+                    return false;
+                }
+
+                pixelsPerNm = VectorLength(Subtract(east, origin)) / 10.0;
+                return pixelsPerNm > 0.0 && !Double.IsNaN(pixelsPerNm) && !Double.IsInfinity(pixelsPerNm);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static Point ToClientPoint(PointF point)
+        {
+            return new Point((int)Math.Round(point.X), (int)Math.Round(point.Y));
         }
 
         private static Point[] BuildTurnPredictionPath(DrawingPoint start, DrawingPoint end, PointF currentVector, PointF assignedVector)
