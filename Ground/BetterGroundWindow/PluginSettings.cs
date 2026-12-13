@@ -23,14 +23,17 @@ namespace BetterGroundWindow
 
         public const double MaxTopDownRangeNm = 500;
 
+        /// <summary>VATNZ: the ground view shows on the main ASD at this range or closer.</summary>
+        public const double VatnzGroundRangeNm = 50;
+
         /// <summary>
         /// Top-Down Mode works on the main ASD at this range or less (NM). Also caps
         /// how far from the screen centre airports load their ground maps.
         /// </summary>
         public static double TopDownRangeNm
         {
-            // VATNZ: fixed at the maximum so the ground view works out to 500 NM.
-            get => MaxTopDownRangeNm;
+            // VATNZ: fixed so the ground view (top-down aircraft and ground maps) only shows at 50 NM or closer.
+            get => VatnzGroundRangeNm;
             set
             {
                 double clamped = Math.Max(MinTopDownRangeNm, Math.Min(MaxTopDownRangeNm, value));

@@ -119,4 +119,25 @@
     <Compile Include="VATNZPlugin.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!--
+    After each build, copy the plugin into your local vatSys profile so vatSys
+    picks it up on its next start. Override with /p:VatsysPluginDir=... if your
+    profile lives elsewhere. Skipped when the profile's Plugins folder doesn't
+    exist (e.g. on CI or another developer's machine). Close vatSys first: it
+    locks the DLL while running.
+  -->
+  <PropertyGroup>
+    <VatsysProfilePluginsDir Condition=" '$(VatsysProfilePluginsDir)' == '' ">$(USERPROFILE)\OneDrive\Documents\vatSys Files\Profiles\New Zealand\Plugins</VatsysProfilePluginsDir>
+    <VatsysPluginDir Condition=" '$(VatsysPluginDir)' == '' ">$(VatsysProfilePluginsDir)\VATNZPlugin</VatsysPluginDir>
+  </PropertyGroup>
+  <Target Name="CopyToVatsysProfile" AfterTargets="Build" Condition="Exists('$(VatsysProfilePluginsDir)')">
+    <ItemGroup>
+      <VatsysPluginFiles Include="$(TargetPath)" />
+      <VatsysPluginFiles Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VatsysPluginFiles)" DestinationFolder="$(VatsysPluginDir)" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="CopiedFiles" ItemName="VatsysPluginCopied" />
+    </Copy>
+    <Message Importance="high" Text="VATNZPlugin copied to $(VatsysPluginDir)" Condition="'@(VatsysPluginCopied)' != ''" />
+  </Target>
 </Project>

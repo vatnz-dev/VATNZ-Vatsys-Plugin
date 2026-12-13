@@ -208,8 +208,8 @@ namespace BetterGroundWindow
             return type == GroundAsdType || type == MainAsdType;
         }
 
-        // VATNZ: radar displays go down to 3 NM even without Unlimited Zoom; Ground windows keep vatSys' 0.1 NM.
-        private const float VatnzMinRangeNm = 3f;
+        // VATNZ: radar displays go down to 0.25 NM even without Unlimited Zoom; Ground windows keep vatSys' 0.1 NM.
+        internal const float VatnzMinRangeNm = 0.25f;
 
         public static float AdjustMinRange(float original, object display) =>
             Unlocked(display) ? Math.Min(original, ZoomUnlock.UnlockedMinRange) : Math.Min(original, VatnzMinRangeNm);
@@ -220,7 +220,9 @@ namespace BetterGroundWindow
         public static double AdjustMinZoom(double original, object display) =>
             Unlocked(display) ? Math.Min(original, UnlockedMinZoom) : original;
 
+        // The zoom-factor ceiling is widened for every display so the range limit
+        // above (not this internal clamp) decides how far in you can go.
         public static double AdjustMaxZoom(double original, object display) =>
-            Unlocked(display) ? Math.Max(original, UnlockedMaxZoom) : original;
+            Math.Max(original, UnlockedMaxZoom);
     }
 }

@@ -25,7 +25,7 @@ namespace VatSys.ViewControlPlugin
         private const int DragThresholdPixels = 3;
         private const double ZoomInFactor = 0.85;
         private const double ZoomOutFactor = 1.15;
-        private const double MinRange = 1.0;
+        private const double MinRange = 0.25; // matches the radar floor in ZoomPatch
         private const double MaxRange = 9999.0;
 
         private readonly Control control;

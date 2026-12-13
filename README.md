@@ -71,7 +71,7 @@ You can choose one of three modes from the plugin's menu:
 | SkyLine | Ctrl + left-click and drag | Ctrl + mouse wheel |
 | Off | vatSys default | vatSys default |
 
-Wheel zoom uses the exact display range, so it zooms smoothly in and out at very small ranges.
+Wheel zoom uses the exact display range, so it zooms smoothly in and out at very small ranges. The main radar zooms in as far as 0.25 NM.
 
 ### Taxiway codes on the main radar
 
