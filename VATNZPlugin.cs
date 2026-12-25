@@ -13,9 +13,21 @@ using static vatsys.RDP;
 namespace VATNZPlugin
 {
     [Export(typeof(IPlugin))]
-    public class VATNZPlugin : IPlugin
+    [Export(typeof(ILabelPlugin))]
+    public class VATNZPlugin : IPlugin, ILabelPlugin
     {
         public string Name => "VATNZ Plugin";
+
+        private readonly VatSys.SkyLineAssignmentsPlugin.AssignmentPlugin skylineAssignments =
+            new VatSys.SkyLineAssignmentsPlugin.AssignmentPlugin();
+
+        private readonly VatSys.ViewControlPlugin.ViewControlPlugin skylineViewControls =
+            new VatSys.ViewControlPlugin.ViewControlPlugin();
+
+        private readonly GroundTaxiLabels groundTaxiLabels = new GroundTaxiLabels();
+
+        private readonly BetterGroundWindow.BetterGroundWindowPlugin betterGroundWindow =
+            new BetterGroundWindow.BetterGroundWindowPlugin();
 
         private readonly string debugPath;
         private readonly Dictionary<string, string> callsignToName =
@@ -47,8 +59,32 @@ namespace VATNZPlugin
             startupTimer.Start();
         }
 
-        public void OnFDRUpdate(FDR updated) { }
-        public void OnRadarTrackUpdate(RadarTrack updated) { }
+        public void OnFDRUpdate(FDR updated)
+        {
+            skylineAssignments.OnFDRUpdate(updated);
+            skylineViewControls.OnFDRUpdate(updated);
+        }
+
+        public void OnRadarTrackUpdate(RadarTrack updated)
+        {
+            skylineAssignments.OnRadarTrackUpdate(updated);
+            skylineViewControls.OnRadarTrackUpdate(updated);
+        }
+
+        public CustomLabelItem GetCustomLabelItem(string itemType, Track track, FDR flightDataRecord, RadarTrack radarTrack)
+        {
+            return skylineAssignments.GetCustomLabelItem(itemType, track, flightDataRecord, radarTrack);
+        }
+
+        public CustomColour SelectASDTrackColour(Track track)
+        {
+            return skylineAssignments.SelectASDTrackColour(track);
+        }
+
+        public CustomColour SelectGroundTrackColour(Track track)
+        {
+            return skylineAssignments.SelectGroundTrackColour(track);
+        }
 
         private string FindNZProfilePath()
         {
