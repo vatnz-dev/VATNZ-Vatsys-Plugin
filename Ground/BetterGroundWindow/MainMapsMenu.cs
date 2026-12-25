@@ -16,8 +16,12 @@ namespace BetterGroundWindow
     /// opens, vatSys (MainForm.ExpandMapMenuItems) walks every submenu and calls
     /// ShowDropDown on any folder holding a Tag'd map that is visible. For our
     /// nested folders that popped the airport lists open on their own, floating
-    /// away from the (closed) Ground Maps list. Keeping the map in our own
-    /// <see cref="GroundMapRef"/> hides these items from that walk.
+    /// away from the (closed) Ground Maps list.
+    ///
+    /// The Tag must still be null or a DisplayMaps.Map: on every position change
+    /// MainForm.SetPosition (CheckChildrenMaps) casts each leaf item's Tag to
+    /// DisplayMaps.Map, and any other object there crashes vatSys. So the Tag is
+    /// left null and the map is kept in <see cref="itemMaps"/> instead.
     /// </summary>
     internal static class MainMapsMenu
     {
@@ -26,6 +30,10 @@ namespace BetterGroundWindow
         private const string MenuName = "betterGroundMainGroundMaps";
 
         public static bool Attached { get; private set; }
+
+        /// <summary>Ground map for each of our menu items (their Tag stays null).</summary>
+        private static readonly System.Collections.Generic.Dictionary<ToolStripMenuItem, DisplayMaps.Map> itemMaps =
+            new System.Collections.Generic.Dictionary<ToolStripMenuItem, DisplayMaps.Map>();
 
         /// <summary>
         /// Builds the submenu once MainForm and its Maps menu exist. vatSys loads
@@ -84,10 +92,10 @@ namespace BetterGroundWindow
             EventHandler click = (s, e) =>
             {
                 ToolStripMenuItem item = (ToolStripMenuItem)s;
-                if (item.Tag is GroundMapRef r && !asd.IsDisposed)
+                if (itemMaps.TryGetValue(item, out DisplayMaps.Map map) && !asd.IsDisposed)
                 {
                     item.Checked = !item.Checked;
-                    setVisible.Invoke(asd, new object[] { r.Map, item.Checked });
+                    setVisible.Invoke(asd, new object[] { map, item.Checked });
                 }
             };
             EventHandler syncChecks = (s, e) =>
@@ -99,9 +107,9 @@ namespace BetterGroundWindow
 
                 foreach (ToolStripMenuItem item in ((ToolStripMenuItem)s).DropDownItems.OfType<ToolStripMenuItem>())
                 {
-                    if (item.Tag is GroundMapRef r)
+                    if (itemMaps.TryGetValue(item, out DisplayMaps.Map map))
                     {
-                        item.Checked = (bool)isVisible.Invoke(asd, new object[] { r.Map });
+                        item.Checked = (bool)isVisible.Invoke(asd, new object[] { map });
                     }
                 }
             };
@@ -140,7 +148,8 @@ namespace BetterGroundWindow
 
                 foreach (DisplayMaps.Map map in groundMaps.Where(m => (m.Folder ?? "") == folder).OrderBy(m => m.Name))
                 {
-                    ToolStripMenuItem item = new ToolStripMenuItem(map.Name) { Tag = new GroundMapRef(map) };
+                    ToolStripMenuItem item = new ToolStripMenuItem(map.Name); // Tag stays null (see class remarks)
+                    itemMaps[item] = map;
                     item.Click += click;
                     target.Add(item);
                 }
@@ -185,17 +194,6 @@ namespace BetterGroundWindow
                     child.DropDown.Close(ToolStripDropDownCloseReason.CloseCalled);
                 }
             }
-        }
-
-        /// <summary>Holds a ground map without exposing it as a DisplayMaps.Map Tag (see class remarks).</summary>
-        private sealed class GroundMapRef
-        {
-            public GroundMapRef(DisplayMaps.Map map)
-            {
-                Map = map;
-            }
-
-            public DisplayMaps.Map Map { get; }
         }
     }
 }
